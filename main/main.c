@@ -29,7 +29,7 @@
 // Declarations
 static TaskHandle_t monitoring_task;
 static TaskHandle_t update_task;
-static TaskHandle_t wind_task;
+//static TaskHandle_t wind_task;
 
 static uint8_t sensor_nodes[MAX_SENSOR_NODES_COUNT][MAC_SIZE] = {0};
 static uint8_t sensor_nodes_count = 1; // assign node count here.
@@ -38,7 +38,7 @@ static char mqtt_packet[256];
 
 static void sensor_data_collection(void *pvParameters);
 static void update_sensor_nodes(void *pvParameters);
-static void get_wind_data(void *pvParameters);
+//static void get_wind_data(void *pvParameters);
 static void send_sensor_data_request_ping(uint8_t* sensor_node);
 static void prepare_packet(const union lora_packet_u *lora_sensor_data_packet, bool valid, const uint8_t *mac);
 static bool validate_mac(uint8_t* mac, uint8_t* packet, int packet_size);
@@ -49,8 +49,8 @@ static void clear_sensor_nodes(void);
 #define MINIMUM_WAKE_TIME (1000 * 40) // seconds
 
 // Initialize wind data
-float wind_speed = 0;
-float wind_direction = 0;
+// float wind_speed = 0;
+// float wind_direction = 0;
 
 void app_main(void)
 {
@@ -87,16 +87,10 @@ void app_main(void)
         mac_esp[0], mac_esp[1], mac_esp[2],
         mac_esp[3], mac_esp[4], mac_esp[5]);
 
-    // TEST SENSORs
-    // 7c df a1 e5 d0 dc
-    // 8c bf ea 87 8c 04
-    // 7c df a1 e5 c6 74
-    // 34 85 18 a1 f8 34
     uint8_t sensor_1[MAC_SIZE] = {0x34, 0x85, 0x18, 0xa1, 0xf8, 0x34};
     //uint8_t sensor_2[MAC_SIZE] = {0x7c, 0xdf, 0xa1, 0xe8, 0xcb, 0x28};
     //uint8_t sensor_2[MAC_SIZE] = {0x8c, 0xbf, 0xea, 0x87, 0x8c, 0x04};
     memcpy(sensor_nodes[0], sensor_1, MAC_SIZE);
-    //memcpy(sensor_nodes[1], sensor_2, MAC_SIZE);
 
     // Initialize functions
     nvs_flash_init(); // ESP's non-volatile storage, almost instant
@@ -104,14 +98,13 @@ void app_main(void)
     wifi_init(); // ~5-6s delay, depends on # of retries
     fetch_real_time();
     mqtt_init(); // does not halt, runs in background
-    wind_direction_init(); // instant
-    wind_speed_init(); // instant
+    // wind_direction_init(); // instant
+    // wind_speed_init(); // instant
 
     // ESPtasks(functions, name, stack size, arguments, priority, handle reference)
     xTaskCreate(sensor_data_collection, "Monitor", 1024 * 5, NULL, 6, &monitoring_task);
     xTaskCreate(update_sensor_nodes, "Update", 1024 * 5, NULL, 6, &update_task);
-    xTaskCreate(get_wind_data, "Central Wind", 1024 *5, NULL, 5, &wind_task);
-    // TO-DO: Task to override fallback_alarm with server_alarm
+    //xTaskCreate(get_wind_data, "Central Wind", 1024 *5, NULL, 5, &wind_task);
 }
 
 // CORE FUNCTIONS:
@@ -128,16 +121,16 @@ void app_main(void)
 //     rtc_to_dsleep();
 // }
 
-static void get_wind_data(void *pvParameters)
-{
-    (void) pvParameters;
-    while(true)
-    {
-        wind_speed = get_wind_speed();
-        wind_direction = get_wind_direction();
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-}
+// static void get_wind_data(void *pvParameters)
+// {
+//     (void) pvParameters;
+//     while(true)
+//     {
+//         wind_speed = get_wind_speed();
+//         wind_direction = get_wind_direction();
+//         vTaskDelay(pdMS_TO_TICKS(1000));
+//     }
+// }
 
 static void send_sensor_data_request_ping(uint8_t *sensor_node)
 {
@@ -162,11 +155,11 @@ static void prepare_packet(const union lora_packet_u *lora_sensor_data_packet, b
             "TIME: %s | "
             "MAC: %02x:%02x:%02x:%02x:%02x:%02x | "
             "PMS: null, null, null, null, null, null | "
-            "BME: null, null, null, null | "
-            "WIND: %.2f, %.2f",
+            "BME: null, null, null, null | ",
+            // "WIND: %.2f, %.2f",
             timestamp,
-            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
-            wind_speed, wind_direction
+            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]
+            //wind_speed, wind_direction
         );
         return;
     }
@@ -175,8 +168,8 @@ static void prepare_packet(const union lora_packet_u *lora_sensor_data_packet, b
         "TIME: %s | "
         "MAC: %02x:%02x:%02x:%02x:%02x:%02x | "
         "PMS: %u, %u, %u, %u, %u, %u | "
-        "BME: %.2f, %.2f, %.2f, %.2f | "
-        "WIND: %.2f, %.2f",
+        "BME: %.2f, %.2f, %.2f, %.2f | ",
+        // "WIND: %.2f, %.2f",
 
         timestamp,
 
@@ -194,10 +187,10 @@ static void prepare_packet(const union lora_packet_u *lora_sensor_data_packet, b
         lora_sensor_data_packet->reading.bme_reading.temp_comp,
         lora_sensor_data_packet->reading.bme_reading.pres_comp,
         lora_sensor_data_packet->reading.bme_reading.humd_comp,
-        lora_sensor_data_packet->reading.bme_reading.gas_comp,
+        lora_sensor_data_packet->reading.bme_reading.gas_comp
 
-        wind_speed,
-        wind_direction
+        // wind_speed,
+        // wind_direction
     );
     printf("Sending to broker: %.*s\n", sizeof(mqtt_packet), mqtt_packet); 
 }
